@@ -1,0 +1,450 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080D16">
+    <title>PhishGuard-AI | Threat Intelligence</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">🛡️</div>
+                <div>
+                    <h2>PHISHGUARD<span>-AI</span></h2>
+                    <p>THREAT INTELLIGENCE</p>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <p class="sidebar-label">WORKSPACE</p>
+                <nav class="sidebar-nav">
+                    <a href="#dashboard" class="nav-link active">
+                        <span>▦</span> Dashboard
+                    </a>
+                    <a href="#email-analysis" class="nav-link">
+                        <span>⌕</span> Email Analysis
+                    </a>
+                    <a href="#threat-intelligence" class="nav-link">
+                        <span>◈</span> Threat Intelligence
+                    </a>
+                    <a href="#analysis-history" class="nav-link">
+                        <span>◷</span> Analysis History
+                    </a>
+                </nav>
+            </div>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-system">
+                    <span class="status-dot"></span>
+                    <div>
+                        <strong>System Operational</strong>
+                        <p>Monitoring active</p>
+                    </div>
+                </div>
+                <a href="#settings" class="nav-link">
+                    <span>⚙</span> Settings
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main application -->
+        <div class="main-layout">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <p>SECURITY OPERATIONS / <span id="currentPage">DASHBOARD</span></p>
+                </div>
+                <div class="topbar-right">
+                    <span class="api-indicator">
+                        <span class="status-dot"></span>
+                        API STATUS: ONLINE
+                    </span>
+                </div>
+            </header>
+
+            <main class="main-content">
+
+                <!-- Dashboard -->
+                <section id="dashboard" class="page-section">
+                    <div class="hero">
+                        <p class="eyebrow">CYBERSECURITY INTELLIGENCE</p>
+                        <h1>Security <span class="accent">Dashboard</span></h1>
+                        <p class="subtitle">
+                            Monitor email threats and analyze suspicious activity.
+                        </p>
+                    </div>
+
+                    <div class="dashboard-overview">
+                        <div class="metric-card">
+                            <p>TOTAL ANALYSES</p>
+                            <h2 id="totalAnalyses">—</h2>
+                            <span>Recorded analyses</span>
+                        </div>
+                        <div class="metric-card">
+                            <p>HIGH RISK DETECTIONS</p>
+                            <h2 id="highRiskCount">—</h2>
+                            <span>High-risk classifications</span>
+                        </div>
+                        <div class="metric-card">
+                            <p>MEDIUM RISK</p>
+                            <h2 id="mediumRiskCount">—</h2>
+                            <span>Medium-risk classifications</span>
+                        </div>
+                        <div class="metric-card">
+                            <p>LOW RISK</p>
+                            <h2 id="lowRiskCount">—</h2>
+                            <span>Low-risk classifications</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Email Analysis -->
+                <section id="email-analysis" class="page-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">THREAT DETECTION</p>
+                            <h2>Email Analysis</h2>
+                        </div>
+                        <span class="tag">.EML FILE</span>
+                    </div>
+
+                    <div class="upload-card">
+                        <div class="upload-area">
+                            <div class="upload-icon">📩</div>
+                            <h3>Upload an email for inspection</h3>
+                            <p>
+                                Select an email file to perform automated phishing analysis.
+                            </p>
+                            <input type="file" id="emailFile" accept=".eml">
+                            <label for="emailFile" class="upload-button">
+                                Choose Email File
+                            </label>
+                            <p id="fileName" class="file-name">No file selected</p>
+                        </div>
+
+                        <!-- Email Preview -->
+                        <section id="emailPreview" class="email-preview" hidden>
+                            <div class="email-preview-header">
+                                <div>
+                                    <p class="eyebrow">MESSAGE INSPECTION</p>
+                                    <h3 id="emailPreviewTitle">Email Preview</h3>
+                                </div>
+                                <span class="tag">PARSED .EML</span>
+                            </div>
+
+                            <div class="email-preview-metadata">
+                                <div class="email-preview-field">
+                                    <span>FROM</span>
+                                    <p id="previewFrom">—</p>
+                                </div>
+
+                                <div class="email-preview-field">
+                                    <span>TO</span>
+                                    <p id="previewTo">—</p>
+                                </div>
+
+                                <div class="email-preview-field">
+                                    <span>CC</span>
+                                    <p id="previewCc">—</p>
+                                </div>
+
+                                <div class="email-preview-field">
+                                    <span>DATE</span>
+                                    <p id="previewDate">—</p>
+                                </div>
+
+                                <div class="email-preview-field preview-subject">
+                                    <span>SUBJECT</span>
+                                    <p id="previewSubject">—</p>
+                                </div>
+                            </div>
+
+                            <div class="email-preview-body-section">
+                                <h4>MESSAGE BODY</h4>
+                                <pre id="emailPreviewBody" class="email-preview-body"></pre>
+                            </div>
+
+                            <div id="emailPreviewAttachmentsSection"
+                                 class="email-preview-attachments"
+                                 hidden>
+                                <h4>ATTACHMENTS</h4>
+                                <ul id="emailPreviewAttachments"></ul>
+                            </div>
+                        </section>
+
+                        <button id="analyzeButton" class="analyze-button">
+                            Analyze Email
+                        </button>
+                        <p id="statusMessage" class="status-message"></p>
+                    </div>
+                </section>
+
+                <!-- Threat Intelligence -->
+                <section id="threat-intelligence" class="page-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">SECURITY MONITORING</p>
+                            <h2>Threat Intelligence</h2>
+                        </div>
+                    </div>
+                    
+<div class="threat-intelligence-content">
+
+    <!-- Threat Overview -->
+    <div class="threat-overview-grid">
+        <div class="threat-metric-card">
+            <div class="threat-metric-icon">◎</div>
+            <p>Total Analyses</p>
+            <h3 id="threatTotalAnalyses">—</h3>
+            <span>Emails analyzed</span>
+        </div>
+
+        <div class="threat-metric-card">
+            <div class="threat-metric-icon danger">⚠</div>
+            <p>High Risk</p>
+            <h3 id="threatHighRisk">—</h3>
+            <span>High-risk analyses</span>
+        </div>
+
+        <div class="threat-metric-card">
+            <div class="threat-metric-icon">⌕</div>
+            <p>Suspicious URLs</p>
+            <h3 id="threatUniqueUrls">—</h3>
+            <span>Unique indicators</span>
+        </div>
+
+        <div class="threat-metric-card">
+            <div class="threat-metric-icon warning">◉</div>
+            <p>Risky Senders</p>
+            <h3 id="threatHighRiskSenders">—</h3>
+            <span>Senders with HIGH history</span>
+        </div>
+    </div>
+
+    <!-- Suspicious Indicators -->
+    <div class="threat-panel">
+        <div class="threat-panel-heading">
+            <div>
+                <p class="eyebrow">INDICATOR MONITORING</p>
+                <h3>Suspicious Indicators</h3>
+            </div>
+            <span class="threat-panel-tag">URL INTELLIGENCE</span>
+        </div>
+
+        <div class="threat-table-wrapper">
+            <table class="threat-table">
+                <thead>
+                    <tr>
+                        <th>URL / INDICATOR</th>
+                        <th>OCCURRENCES</th>
+                        <th>DETECTION DETAILS</th>
+                        <th>LAST SEEN</th>
+                    </tr>
+                </thead>
+                <tbody id="suspiciousUrlsBody">
+                    <tr>
+                        <td colspan="4">Loading indicators...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Threat Activity -->
+    <div class="threat-panel">
+        <div class="threat-panel-heading">
+            <div>
+                <p class="eyebrow">SECURITY TRENDS</p>
+                <h3>Threat Activity</h3>
+            </div>
+            <span class="threat-panel-tag">LAST 14 DAYS</span>
+        </div>
+
+        <div id="threatActivityChart" class="threat-activity-chart">
+            <p>Loading threat activity...</p>
+        </div>
+    </div>
+
+    <!-- Sender Intelligence -->
+    <div class="threat-panel">
+        <div class="threat-panel-heading">
+            <div>
+                <p class="eyebrow">SENDER MONITORING</p>
+                <h3>Sender Reputation &amp; Recurrence</h3>
+                <p class="threat-panel-description">
+                    Historical analysis of recurring email senders and their risk levels.
+                </p>
+            </div>
+            <span class="threat-panel-tag">SENDER INTELLIGENCE</span>
+        </div>
+
+        <div class="threat-table-wrapper">
+            <table class="threat-table">
+                <thead>
+                    <tr>
+                        <th>SENDER</th>
+                        <th>ANALYSES</th>
+                        <th>HIGH RISK</th>
+                        <th>LATEST RISK</th>
+                        <th>LAST SEEN</th>
+                    </tr>
+                </thead>
+                <tbody id="senderIntelligenceBody">
+                    <tr>
+                        <td colspan="5">Loading sender intelligence...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+                </section>
+
+                <!-- Analysis History -->
+                <section id="analysis-history" class="page-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">DATABASE RECORDS</p>
+                            <h2>Analysis History</h2>
+                            <p class="subtitle">
+                                Review previously analyzed emails and their risk classifications.
+                            </p>
+                        </div>
+                        <button id="refreshHistoryButton" class="upload-button" type="button">
+                            Refresh History
+                        </button>
+                    </div>
+
+                    <div class="history-card">
+                        <div class="history-header">
+                            <div>
+                                <h3>Analysis Records</h3>
+                                <p id="historyCount">Loading analysis records...</p>
+                            </div>
+                            <span class="tag">DATABASE / SQLITE</span>
+                        </div>
+
+                        <div id="historyStatus" class="history-status" aria-live="polite"></div>
+
+                        <div class="history-controls">
+                            <div class="history-search">
+                                <input
+                                    type="search"
+                                    id="historySearch"
+                                    placeholder="Search by sender or subject..."
+                                    aria-label="Search analysis history"
+                                >
+                            </div>
+                            <div class="history-filter">
+                                <select id="riskFilter" aria-label="Filter by risk level">
+                                    <option value="ALL">All risk levels</option>
+                                    <option value="HIGH">High Risk</option>
+                                    <option value="MEDIUM">Medium Risk</option>
+                                    <option value="LOW">Low Risk</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="history-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Sender</th>
+                                        <th>Subject</th>
+                                        <th>Risk Score</th>
+                                        <th>Risk Level</th>
+                                        <th>Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="historyTableBody">
+                                    <tr>
+                                        <td colspan="6">Loading analysis records...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                                                <!-- History Pagination -->
+                        <div class="history-pagination">
+                            <div class="history-page-size">
+                                <label for="historyPageSize">Records per page</label>
+                                <select id="historyPageSize">
+                                    <option value="5">5</option>
+                                    <option value="10" selected>10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                </select>
+                            </div>
+
+                            <div
+                                id="historyPagination"
+                                class="pagination-controls"
+                                aria-label="Analysis history pages"
+                            ></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Analysis Details Modal -->
+                <div id="analysisDetailsModal" class="modal-overlay" aria-hidden="true">
+                    <div
+                        class="modal-content"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="modalTitle"
+                    >
+                        <div class="modal-header">
+                            <div>
+                                <p class="eyebrow">ANALYSIS REPORT</p>
+                                <h2 id="modalTitle">Analysis Details</h2>
+                            </div>
+
+                            <button
+                                id="closeDetailsModal"
+                                class="modal-close"
+                                type="button"
+                                aria-label="Close details"
+                            >&times;</button>
+                        </div>
+
+                        <div id="analysisDetailsContent" class="modal-body">
+                            <p>Select an analysis record to view its details.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings -->
+                <section id="settings" class="page-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="eyebrow">APPLICATION CONFIGURATION</p>
+                            <h2>Settings</h2>
+                        </div>
+                    </div>
+                    <div class="placeholder-card">
+                        <h3>System Configuration</h3>
+                        <p>
+                            Application settings and system information.
+                        </p>
+                    </div>
+                </section>
+
+                <footer>
+                    <p>PhishGuard-AI | CyberLab Portfolio</p>
+                    <p>Automated Phishing Detection System</p>
+                </footer>
+
+            </main>
+        </div>
+    </div>
+
+    <script type="module" src="script.js"></script>
+</body>
+</html>

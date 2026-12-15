@@ -1,0 +1,16 @@
+From: account-notice@secure-example.test
+To: user@example.com
+Subject: Account Access Update
+Date: Tue, 09 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+
+Hello,
+
+We are contacting you regarding an update to your account.
+
+Your account restricted status requires your attention.
+Please contact our support team if you have any questions.
+
+Thank you,
+Account Support Team
