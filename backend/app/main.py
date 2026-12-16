@@ -180,20 +180,3 @@ def threat_intelligence_endpoint():
 def dashboard_stats_endpoint():
     """Return aggregated statistics for the dashboard."""
     return get_dashboard_stats()
-
-
-
-
-@app.get("/sender-history")
-def sender_history_endpoint(
-    sender: str = Query(..., min_length=1)
-):
-    """Retrieve previous analyses associated with a sender."""
-
-    history = get_sender_history(sender)
-
-    return {
-        "sender": sender,
-        "total_analyses": len(history),
-        "analyses": history
-    }

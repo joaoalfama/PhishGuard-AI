@@ -177,8 +177,9 @@ def get_analysis_history_count(search="", risk="ALL"):
         connection.close()
 
 
+
 def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
-    """Return paginated analysis records matching the filters."""
+    """Return paginated analysis records without exposing full email contents."""
     connection = get_connection()
 
     try:
@@ -190,8 +191,7 @@ def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
                 analyzed_at,
                 risk_score,
                 risk_level,
-                detected_indicators,
-                analysis_details
+                detected_indicators
             FROM analyses
         """
 
@@ -233,16 +233,13 @@ def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
                 record["detected_indicators"] or "[]"
             )
 
-            record["analysis_details"] = json.loads(
-                record["analysis_details"] or "{}"
-            )
-
             results.append(record)
 
         return results
 
     finally:
         connection.close()
+
 
 def get_threat_intelligence_data():
     """Retrieve aggregated threat intelligence from stored analyses."""
