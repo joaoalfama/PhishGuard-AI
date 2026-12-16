@@ -111,7 +111,7 @@ def test_suspicious_urls_are_aggregated(isolated_database):
     suspicious_urls = result["suspicious_urls"]
 
     assert len(suspicious_urls) == 1
-    assert suspicious_urls[0]["url"] == url
+    assert suspicious_urls[0]["url"] == "Suspicious URL #1"
     assert suspicious_urls[0]["occurrences"] == 2
     assert len(suspicious_urls[0]["indicators"]) == 2
 
@@ -137,7 +137,8 @@ def test_sender_intelligence_aggregates_history(isolated_database):
     senders = result["sender_intelligence"]
 
     assert len(senders) == 1
-    assert senders[0]["sender"] == "recurring@example.com"
+    assert senders[0]["sender"] == "Sender #1"
+    assert "recurring@example.com" not in json.dumps(result)
     assert senders[0]["total_analyses"] == 2
     assert senders[0]["high_risk_analyses"] == 1
     assert senders[0]["latest_risk_level"] == "LOW"
@@ -173,3 +174,73 @@ def test_empty_database_returns_zero_metrics(isolated_database):
     assert result["suspicious_urls"] == []
     assert result["sender_intelligence"] == []
     assert len(result["threat_activity"]) == 14
+
+
+def test_analysis_history_anonymizes_sensitive_data(isolated_database):
+    """Ensure history responses do not expose original email data."""
+    connection = database.get_connection()
+
+    try:
+        connection.execute(
+            """
+            INSERT INTO analyses (
+                sender,
+                subject,
+                analyzed_at,
+                risk_score,
+                risk_level,
+                detected_indicators,
+                analysis_details
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "private-sender@example.test",
+                "Confidential payment update",
+                "2026-12-16 12:00:00",
+                65,
+                "HIGH",
+                json.dumps([
+                    {
+                        "indicator": "Insecure HTTP connection",
+                        "points": 15,
+                        "url": "http://192.0.2.10/login"
+                    }
+                ]),
+                json.dumps({})
+            )
+        )
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    # Search must still work with the original sender and subject.
+    sender_results = database.get_analysis_history(
+        search="private-sender@example.test"
+    )
+
+    subject_results = database.get_analysis_history(
+        search="Confidential payment update"
+    )
+
+    assert len(sender_results) == 1
+    assert len(subject_results) == 1
+
+    record = sender_results[0]
+
+    assert record["sender"] == "Anonymous sender"
+    assert record["subject"] == f"Analysis #{record['id']}"
+
+    assert record["detected_indicators"] == [
+        {
+            "indicator": "Insecure HTTP connection",
+            "points": 15
+        }
+    ]
+
+    public_response = json.dumps(record)
+
+    assert "private-sender@example.test" not in public_response
+    assert "Confidential payment update" not in public_response
+    assert "http://192.0.2.10/login" not in public_response

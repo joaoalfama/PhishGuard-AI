@@ -2,7 +2,8 @@
 import sqlite3
 import json
 from pathlib import Path
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
+
 
 # Database location
 DATABASE_PATH = Path(__file__).resolve().parent.parent / "phishguard.db"
@@ -13,6 +14,18 @@ def get_connection():
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
     return connection
+
+
+def decode_json(value, fallback):
+    """Safely decode JSON stored in the database."""
+    try:
+        if not value:
+            return fallback
+
+        return json.loads(value)
+
+    except (json.JSONDecodeError, TypeError):
+        return fallback
 
 
 def initialize_database():
@@ -32,7 +45,8 @@ def initialize_database():
                 analysis_details TEXT
             )
         """)
-                # Safely add the new column to existing databases
+
+        # Safely add the new column to existing databases
         columns = connection.execute(
             "PRAGMA table_info(analyses)"
         ).fetchall()
@@ -43,7 +57,9 @@ def initialize_database():
             connection.execute(
                 "ALTER TABLE analyses ADD COLUMN analysis_details TEXT"
             )
+
         connection.commit()
+
     finally:
         connection.close()
 
@@ -83,6 +99,7 @@ def save_analysis(
         ))
 
         connection.commit()
+
         return cursor.lastrowid
 
     finally:
@@ -90,7 +107,12 @@ def save_analysis(
 
 
 def get_sender_history(sender):
-    """Retrieve previous analyses for a sender."""
+    """
+    Retrieve previous analyses for internal sender reputation assessment.
+
+    This function is used internally by the email analysis workflow.
+    It is not exposed as a public API endpoint.
+    """
     connection = get_connection()
 
     try:
@@ -98,18 +120,22 @@ def get_sender_history(sender):
             SELECT *
             FROM analyses
             WHERE LOWER(sender) = LOWER(?)
-            ORDER BY analyzed_at DESC
+            ORDER BY analyzed_at DESC, id DESC
         """, (sender,)).fetchall()
 
         results = []
 
         for row in rows:
             analysis = dict(row)
-            analysis["detected_indicators"] = json.loads(
-                analysis["detected_indicators"] or "[]"
+
+            analysis["detected_indicators"] = decode_json(
+                analysis["detected_indicators"],
+                []
             )
-            analysis["analysis_details"] = json.loads(
-                analysis["analysis_details"] or "{}"
+
+            analysis["analysis_details"] = decode_json(
+                analysis["analysis_details"],
+                {}
             )
 
             results.append(analysis)
@@ -128,9 +154,18 @@ def get_dashboard_stats():
         row = connection.execute("""
             SELECT
                 COUNT(*) AS total_analyses,
-                SUM(CASE WHEN risk_level = 'HIGH' THEN 1 ELSE 0 END) AS high_risk,
-                SUM(CASE WHEN risk_level = 'MEDIUM' THEN 1 ELSE 0 END) AS medium_risk,
-                SUM(CASE WHEN risk_level = 'LOW' THEN 1 ELSE 0 END) AS low_risk
+                SUM(
+                    CASE WHEN risk_level = 'HIGH'
+                    THEN 1 ELSE 0 END
+                ) AS high_risk,
+                SUM(
+                    CASE WHEN risk_level = 'MEDIUM'
+                    THEN 1 ELSE 0 END
+                ) AS medium_risk,
+                SUM(
+                    CASE WHEN risk_level = 'LOW'
+                    THEN 1 ELSE 0 END
+                ) AS low_risk
             FROM analyses
         """).fetchone()
 
@@ -144,12 +179,14 @@ def get_dashboard_stats():
     finally:
         connection.close()
 
+
 def get_analysis_history_count(search="", risk="ALL"):
     """Return the number of analysis records matching the filters."""
     connection = get_connection()
 
     try:
         query = "SELECT COUNT(*) AS total FROM analyses"
+
         conditions = []
         params = []
 
@@ -160,6 +197,7 @@ def get_analysis_history_count(search="", risk="ALL"):
                     OR LOWER(COALESCE(subject, '')) LIKE ?
                 )
             """)
+
             search_term = f"%{search.lower()}%"
             params.extend([search_term, search_term])
 
@@ -171,15 +209,18 @@ def get_analysis_history_count(search="", risk="ALL"):
             query += " WHERE " + " AND ".join(conditions)
 
         row = connection.execute(query, params).fetchone()
+
         return row["total"]
 
     finally:
         connection.close()
 
 
-
 def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
-    """Return paginated analysis records without exposing full email contents."""
+    """
+    Return paginated analysis records without exposing identifying
+    email information or original URLs.
+    """
     connection = get_connection()
 
     try:
@@ -198,6 +239,7 @@ def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
         conditions = []
         params = []
 
+        # Search is performed against the original database values.
         if search:
             conditions.append("""
                 (
@@ -205,6 +247,7 @@ def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
                     OR LOWER(COALESCE(subject, '')) LIKE ?
                 )
             """)
+
             search_term = f"%{search.lower()}%"
             params.extend([search_term, search_term])
 
@@ -229,9 +272,29 @@ def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
         for row in rows:
             record = dict(row)
 
-            record["detected_indicators"] = json.loads(
-                record["detected_indicators"] or "[]"
+            indicators = decode_json(
+                record["detected_indicators"],
+                []
             )
+
+            if not isinstance(indicators, list):
+                indicators = []
+
+            # Remove identifying information from the public response.
+            record["sender"] = "Anonymous sender"
+            record["subject"] = f"Analysis #{record['id']}"
+
+            # Only expose approved indicator fields.
+            # Original URLs and other metadata are excluded.
+            record["detected_indicators"] = [
+                {
+                    "indicator": item.get("indicator"),
+                    "points": item.get("points", 0)
+                }
+                for item in indicators
+                if isinstance(item, dict)
+                and isinstance(item.get("indicator"), str)
+            ]
 
             results.append(record)
 
@@ -242,7 +305,12 @@ def get_analysis_history(limit=10, offset=0, search="", risk="ALL"):
 
 
 def get_threat_intelligence_data():
-    """Retrieve aggregated threat intelligence from stored analyses."""
+    """
+    Retrieve aggregated threat intelligence.
+
+    Sender and URL identities are anonymized in the returned data.
+    Original values remain stored internally for analysis and aggregation.
+    """
     connection = get_connection()
 
     try:
@@ -254,7 +322,7 @@ def get_threat_intelligence_data():
                 risk_level,
                 analysis_details
             FROM analyses
-            ORDER BY analyzed_at DESC
+            ORDER BY analyzed_at DESC, id DESC
         """).fetchall()
 
         total_analyses = len(rows)
@@ -270,14 +338,17 @@ def get_threat_intelligence_data():
         suspicious_urls = {}
         daily_activity = {}
 
-        # Initialize the last 14 calendar days, including days without activity
+        # Initialize the last 14 calendar days,
+        # including days without activity.
         today = datetime.now().date()
 
         for day_offset in range(13, -1, -1):
-            activity_date = (today - timedelta(days=day_offset)).isoformat()
+            activity_date = (
+                today - timedelta(days=day_offset)
+            ).isoformat()
 
             daily_activity[activity_date] = {
-                 "date": activity_date,
+                "date": activity_date,
                 "total_analyses": 0,
                 "low_risk": 0,
                 "medium_risk": 0,
@@ -293,25 +364,29 @@ def get_threat_intelligence_data():
             # Risk overview
             if risk_level == "HIGH":
                 overview["high_risk_analyses"] += 1
+
             elif risk_level == "MEDIUM":
                 overview["medium_risk_analyses"] += 1
+
             elif risk_level == "LOW":
                 overview["low_risk_analyses"] += 1
 
             # Daily threat activity
-            date = analyzed_at[:10] if analyzed_at else "Unknown"
+            activity_date = str(analyzed_at)[:10] if analyzed_at else ""
 
-            if date in daily_activity:
-                daily_activity[date]["total_analyses"] += 1
+            if activity_date in daily_activity:
+                daily_activity[activity_date]["total_analyses"] += 1
 
                 if risk_level == "HIGH":
-                    daily_activity[date]["high_risk"] += 1
-                elif risk_level == "MEDIUM":
-                    daily_activity[date]["medium_risk"] += 1
-                elif risk_level == "LOW":
-                    daily_activity[date]["low_risk"] += 1
+                    daily_activity[activity_date]["high_risk"] += 1
 
-            # Sender reputation
+                elif risk_level == "MEDIUM":
+                    daily_activity[activity_date]["medium_risk"] += 1
+
+                elif risk_level == "LOW":
+                    daily_activity[activity_date]["low_risk"] += 1
+
+            # Internal sender reputation aggregation
             if sender:
                 sender_key = sender.lower()
 
@@ -332,12 +407,13 @@ def get_threat_intelligence_data():
                     sender_data["high_risk_analyses"] += 1
 
             # Retrieve stored URL analysis
-            try:
-                details = json.loads(
-                    row["analysis_details"] or "{}"
-                )
-            except (json.JSONDecodeError, TypeError):
-                details = {}
+            details = decode_json(
+                row["analysis_details"],
+                {}
+            )
+
+            if not isinstance(details, dict):
+                continue
 
             url_analysis = details.get("url_analysis", [])
 
@@ -353,7 +429,7 @@ def get_threat_intelligence_data():
 
                 url = item.get("url")
 
-                if not url:
+                if not isinstance(url, str) or not url.strip():
                     continue
 
                 url_key = url.lower()
@@ -369,10 +445,14 @@ def get_threat_intelligence_data():
                 url_data = suspicious_urls[url_key]
                 url_data["occurrences"] += 1
 
-                for indicator in item.get("indicators", []):
-                    url_data["indicators"].add(indicator)
+                item_indicators = item.get("indicators", [])
 
-        # Prepare sender results
+                if isinstance(item_indicators, list):
+                    for indicator in item_indicators:
+                        if isinstance(indicator, str):
+                            url_data["indicators"].add(indicator)
+
+        # Prepare sender results.
         sender_results = sorted(
             senders.values(),
             key=lambda item: (
@@ -382,7 +462,11 @@ def get_threat_intelligence_data():
             reverse=True
         )
 
-        # Prepare suspicious URL results
+        # Anonymize sender identities in the public response.
+        for index, item in enumerate(sender_results, start=1):
+            item["sender"] = f"Sender #{index}"
+
+        # Prepare suspicious URL results.
         url_results = []
 
         for item in suspicious_urls.values():
@@ -398,18 +482,26 @@ def get_threat_intelligence_data():
             reverse=True
         )
 
-        # Prepare chronological activity
+        # Anonymize suspicious URLs in the public response.
+        for index, item in enumerate(url_results, start=1):
+            item["url"] = f"Suspicious URL #{index}"
+
+        # Prepare chronological activity.
         activity_results = sorted(
             daily_activity.values(),
             key=lambda item: item["date"]
         )
 
+        # Complete overview metrics.
         overview["unique_suspicious_urls"] = len(url_results)
+
         overview["suspicious_url_occurrences"] = sum(
             item["occurrences"] for item in url_results
         )
+
         overview["senders_with_high_risk_history"] = sum(
-            1 for item in sender_results
+            1
+            for item in sender_results
             if item["high_risk_analyses"] > 0
         )
 
